@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notification App</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      #notification-display {
+        position: absolute;
+        right: 1rem;
+        top: 1rem;
+        width: 320px;
+        max-height: 80vh;
+        overflow-y: auto;
+        z-index: 10;
+        background-color: #fff;
+        border-radius: 0.5rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+      }
+      
+      .notification-header {
+        padding: 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: #f8f9fa;
+      }
+
+      .notification-header h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #212529;
+        margin: 0;
+      }
+
+      .notification-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        max-height: 80%;
+        overflow-y: auto;
+      }
+
+      .list-group-item-notification {
+        padding: 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        cursor: pointer;
+        background-color: #fff;
+      }
+
+      .list-group-item-notification:last-child {
+        border-bottom: none;
+      }
+
+      .list-group-item-notification:hover {
+        background-color: #f8f9fa;
+      }
+
+      .list-group-item-notification p {
+        margin-bottom: 0.25rem;
+        color: #212529;
+        font-weight: 500;
+      }
+
+      .list-group-item-notification small {
+        color: #6c757d;
+        font-size: 0.875em;
+      }
+
+      .no-notifications-message {
+        padding: 0.75rem;
+        color: #6c757d;
+        text-align: center;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .connect-button {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        padding: 0.75rem 1.5rem;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        font-size: 1rem;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        z-index: 100;
+      }
+
+      .connect-button:hover {
+        background-color: #0056b3;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-container">
+      <div id="notification-display" class="hidden">
+        <div class="notification-header">
+          <h3>Notifications</h3>
+        </div>
+        <ul id="notification-list" class="notification-list"></ul>
+        <div id="no-notifications-message" class="no-notifications-message hidden">
+          No new notifications.
+        </div>
+      </div>
+    </div>
+    
+    <button id="connectWebSocketButton" class="connect-button">
+      Connect to Notifications & Enable Sounds
+    </button>
+
+    <audio id="notificationSound" src="notification.mp3" preload="auto"></audio>
+
+    <script>
+      const notificationDisplay = document.getElementById("notification-display");
+      const notificationList = document.getElementById("notification-list");
+      const noNotificationsMessage = document.getElementById("no-notifications-message");
+      const connectWebSocketButton = document.getElementById("connectWebSocketButton");
+      const notificationSound = document.getElementById("notificationSound");
+
+      let notifications = [];
+      let ws = null;
+      let audioEnabledByGesture = false;
+
+      function renderNotifications() {
+        notificationList.innerHTML = "";
+
+        if (notifications.length === 0) {
+          notificationDisplay.classList.add("hidden");
+          noNotificationsMessage.classList.remove("hidden");
+        } else {
+          notificationDisplay.classList.remove("hidden");
+          noNotificationsMessage.classList.add("hidden");
+
+          notifications.forEach((notification) => {
+            const listItem = document.createElement("li");
+            listItem.className = "list-group-item-notification";
+            listItem.innerHTML = `
+                <p>${notification.message}</p>
+                <small>${notification.timestamp}</small>
+            `;
+            notificationList.appendChild(listItem);
+          });
+        }
+      }
+
+      function soundPlay() {
+        if (audioEnabledByGesture) {
+          notificationSound.pause();
+          notificationSound.currentTime = 0;
+          notificationSound
+            .play()
+            .then(() => console.log("Notification sound played"))
+            .catch((error) => {
+              console.error(
+                "Notification sound failed to play after gesture:",
+                error
+              );
+            });
+        } else {
+          console.log(
+            "Audio not enabled by user gesture yet. Cannot play notification sound."
+          );
+        }
+      }
+
+      function removeNotification(idToRemove) {
+          const initialLength = notifications.length;
+          notifications = notifications.filter(notification => notification.id !== idToRemove);
+          if (notifications.length < initialLength) {
+              renderNotifications();
+          }
+      }
+
+      function initWebSocket() {
+        const websocketUrl = "ws://localhost:8080"; 
+        
+        ws = new WebSocket(websocketUrl);
+
+        ws.onopen = () => {
+          console.log("WebSocket connection established.");
+        };
+
+        ws.onmessage = (event) => {
+          console.log("Received message:", event.data);
+          let notificationId = Date.now();
+
+          try {
+            const newNotification = JSON.parse(event.data);
+            notifications.unshift({
+              id: notificationId,
+              message: newNotification.message || event.data,
+              timestamp: new Date().toLocaleTimeString(),
+            });
+          } catch (e) {
+            notifications.unshift({
+              id: notificationId,
+              message: event.data,
+              timestamp: new Date().toLocaleTimeString(),
+            });
+          }
+          
+          renderNotifications();
+          soundPlay();
+
+          setTimeout(() => {
+              removeNotification(notificationId);
+          }, 10000);
+        };
+
+        ws.onerror = (error) => {
+          console.error("WebSocket error:", error);
+        };
+
+        ws.onclose = () => {
+          console.log("WebSocket connection closed.");
+        };
+      }
+
+      connectWebSocketButton.addEventListener("click", () => {
+        console.log("User clicked 'Connect'. Registering audio permission.");
+        audioEnabledByGesture = true;
+        initWebSocket();
+        connectWebSocketButton.classList.add("hidden");
+      });
+
+      document.addEventListener("DOMContentLoaded", () => {
+        renderNotifications();
+      });
+
+      window.addEventListener("beforeunload", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+      });
+    </script>
+  </body>
+</html>

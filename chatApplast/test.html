@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>User Chat</title>
+    <link rel="stylesheet" href="user.css" />
+  </head>
+  <body>
+    <audio id="notificationSound" src="./icons/message.mp3" preload="auto"></audio>
+    <div class="chat-container">
+      <button
+        type="button"
+        id="chat-toggle-button"
+        class="chat-toggle-button"
+        aria-label="Toggle chat"
+        aria-expanded="false"
+      >
+        Chat
+      </button>
+
+      <div id="chat-popup" class="chat-popup" style="display: none">
+        <div class="chat-wrapper">
+          <div id="user-info" class="user-info">
+            <span id="activeUserDisplay" class="username-display"
+              >Select a user</span
+            >
+            <button id="backToUsers" class="back-button" style="display: none">
+              ← Back
+            </button>
+          </div>
+
+          <div class="chat-content">
+            <div id="userListView" class="user-list-view">
+              <h3 class="user-list-title">Users</h3>
+              <ul id="partnerList" class="partner-list"></ul>
+            </div>
+
+            <div id="chatView" class="chat-view" style="display: none">
+              <div id="messages-container">
+                <div id="messages" class="messages"></div>
+              </div>
+
+              <div class="features-input-area">
+                <button
+                  id="emojiButton"
+                  class="icon-button"
+                  title="Add Emoji"
+                  aria-label="Emoji picker"
+                >
+                  <img src="./icons/emoji.svg" alt="Emoji Icon" />
+                </button>
+                <div id="emojiPicker" class="emoji-picker" style="display: none"></div>
+              </div>
+
+              <div class="message-input-area">
+                <input
+                  type="text"
+                  id="messageInput"
+                  placeholder="Type your message..."
+                  aria-label="Type your message"
+                />
+                <button id="sendButton" type="button">Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="user.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const chatToggleButton = document.getElementById("chat-toggle-button");
+        const chatPopup = document.getElementById("chat-popup");
+
+        chatToggleButton.addEventListener("click", () => {
+          const isVisible = chatPopup.style.display === "block";
+          chatPopup.style.display = isVisible ? "none" : "block";
+          chatToggleButton.setAttribute("aria-expanded", (!isVisible).toString());
+        });
+
+        // Close when clicking outside
+        document.addEventListener("click", (e) => {
+          if (!chatPopup.contains(e.target) && e.target !== chatToggleButton) {
+            chatPopup.style.display = "none";
+            chatToggleButton.setAttribute("aria-expanded", "false");
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
